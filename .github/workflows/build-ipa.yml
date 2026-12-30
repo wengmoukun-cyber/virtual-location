@@ -21,7 +21,11 @@ env:
 
 jobs:
   build:
-    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15, macos-14]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -74,6 +78,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: VirtualLocation-unsigned-ipa
+          name: VirtualLocation-unsigned-ipa-${{ matrix.os }}
           path: VirtualLocation-unsigned.ipa
           if-no-files-found: error
