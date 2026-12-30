@@ -2,6 +2,7 @@ import AppIntents
 import Contacts
 import CoreLocation
 import Foundation
+import MapKit
 
 // Read-only actions for automations that check what LocSim does. They run in the background:
 // a location only lasts as long as LocSim runs, so a fresh launch means nothing is simulated.
@@ -45,9 +46,9 @@ struct GetSimulatedLocationIntent: AppIntent {
         }
         let c = place.coordinate
         let name = place.name ?? CoordinateParser.format(c)
-        // A placemark, so Shortcuts treats it as a location: latitude, longitude, name, maps.
-        let placemark = CLPlacemark(
-            location: CLLocation(latitude: c.latitude, longitude: c.longitude), name: name, postalAddress: nil)
+        // A placemark, so Shortcuts treats it as a location: latitude, longitude, maps.
+        // CLPlacemark has no public initializer; MKPlacemark is its subclass.
+        let placemark: CLPlacemark = MKPlacemark(coordinate: c)
         return .result(value: placemark, dialog: "LocSim simulates \(name).")
     }
 }
