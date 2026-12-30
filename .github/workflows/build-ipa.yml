@@ -1,0 +1,79 @@
+name: Build unsigned IPA
+
+# Builds VirtualLocation-unsigned.ipa on a GitHub macOS runner.
+# The IPA is unsigned on purpose: SideStore signs it on the iPhone with a
+# free Apple ID at install time. No Apple Developer account is needed here.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-ipa-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IDEVICE_VERSION: v0.1.68
+  IDEVICE_SHA256: c9eccdd1942de756d746a2569d93302774ab0eff1cff314ec8118f768b3d8dc7
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Fetch IDevice.xcframework
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for try in 1 2 3 4 5; do
+            gh release download "$IDEVICE_VERSION" -R jkcoxson/idevice --clobber \
+              -p "idevice-xcframework-$IDEVICE_VERSION.zip" -O idevice.zip && break
+            [ "$try" -lt 5 ] || exit 1
+            sleep 10
+          done
+          echo "$IDEVICE_SHA256  idevice.zip" | shasum -a 256 -c -
+          unzip -q idevice.zip -d idevice
+          mkdir -p Frameworks
+          mv idevice/swift/IDevice.xcframework Frameworks/
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project LocSim.xcodeproj -scheme LocSim -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log
+
+      - name: Package IPA
+        run: |
+          set -euo pipefail
+          app=$(find build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' | head -1)
+          test -n "$app"
+          rm -rf Payload VirtualLocation-unsigned.ipa
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry VirtualLocation-unsigned.ipa Payload
+          ls -lh VirtualLocation-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VirtualLocation-unsigned-ipa
+          path: VirtualLocation-unsigned.ipa
+          if-no-files-found: error
