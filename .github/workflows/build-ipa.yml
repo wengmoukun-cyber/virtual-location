@@ -76,7 +76,7 @@ jobs:
           zip -qry VirtualLocation-unsigned.ipa Payload
           ls -lh VirtualLocation-unsigned.ipa
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: VirtualLocation-unsigned-ipa-${{ matrix.os }}
           path: VirtualLocation-unsigned.ipa
